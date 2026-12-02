@@ -1,73 +1,72 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { CatalogueProduct, Customer, Order, Store } from '../../../shared/types/store.types';
 
+const DATA_DIR = path.join(__dirname, '../data');
+
+const readJson = <T>(file: string, fallback: T): T => {
+    const filePath = path.join(DATA_DIR, file);
+    if (!fs.existsSync(filePath)) return fallback;
+    return JSON.parse(fs.readFileSync(filePath, 'utf-8')) as T;
+};
+
+const writeJson = (file: string, data: unknown) => {
+    fs.writeFileSync(path.join(DATA_DIR, file), JSON.stringify(data, null, 2) + '\n', 'utf-8');
+};
+
+export interface WishlistRecord {
+    customerId: string;
+    productId: string;
+    addedAt: string;
+}
+
+/**
+ * The demo store's JSON "database". Read-only data is cached in memory;
+ * orders and wishlists are written back to disk so they survive restarts.
+ */
 export class RetailDataService {
-    private static _customers: any[] = [];
-    private static _products: any[] = [];
-    private static _orders: any[] = [];
-    private static _stores: any[] = [];
-    private static _inventory: any[] = [];
-    private static _isLoaded = false;
+    private static products: CatalogueProduct[] | null = null;
 
-    /**
-     * Loads all JSON files into memory. 
-     * Can be called once on server startup.
-     */
-    public static loadData() {
-        if (this._isLoaded) return;
-        
-        const dataDir = path.join(__dirname, '../data');
-        
-        try {
-            this._customers = JSON.parse(fs.readFileSync(path.join(dataDir, 'customers.json'), 'utf-8'));
-            this._products = JSON.parse(fs.readFileSync(path.join(dataDir, 'products.json'), 'utf-8'));
-            this._orders = JSON.parse(fs.readFileSync(path.join(dataDir, 'orders.json'), 'utf-8'));
-            this._stores = JSON.parse(fs.readFileSync(path.join(dataDir, 'stores.json'), 'utf-8'));
-            this._inventory = JSON.parse(fs.readFileSync(path.join(dataDir, 'inventory.json'), 'utf-8'));
-            this._isLoaded = true;
-            console.log('Curated Retail JSON database loaded successfully.');
-        } catch (error) {
-            console.error('Failed to load JSON retail database', error);
-        }
+    public static getProducts(): CatalogueProduct[] {
+        if (!this.products) this.products = readJson<CatalogueProduct[]>('products.json', []);
+        return this.products;
     }
 
-    public static getProducts() {
-        this.loadData();
-        return this._products;
+    public static getProductById(id: string): CatalogueProduct | undefined {
+        return this.getProducts().find(p => p.id === id);
     }
 
-    public static getProductById(id: string) {
-        this.loadData();
-        return this._products.find(p => p.id === id);
+    /** Matches every word of the query against name, brand and category. */
+    public static searchProducts(query = '', category?: string): CatalogueProduct[] {
+        const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+        return this.getProducts().filter(p => {
+            if (category && p.category !== category) return false;
+            const haystack = `${p.name} ${p.brand} ${p.category} ${p.description}`.toLowerCase();
+            return words.every(w => haystack.includes(w));
+        });
     }
 
-    public static searchProducts(query: string) {
-        this.loadData();
-        const lowerQuery = query.toLowerCase();
-        return this._products.filter(p => 
-            p.name.toLowerCase().includes(lowerQuery) || 
-            p.category.toLowerCase().includes(lowerQuery) ||
-            p.description.toLowerCase().includes(lowerQuery)
-        );
+    public static getCustomer(id: string): Customer | undefined {
+        return readJson<Customer[]>('customers.json', []).find(c => c.id === id);
     }
 
-    public static getOrdersByCustomer(customerId: string) {
-        this.loadData();
-        return this._orders.filter(o => o.customerId === customerId);
+    public static getStores(): Store[] {
+        return readJson<Store[]>('stores.json', []);
     }
 
-    public static getStores() {
-        this.loadData();
-        return this._stores;
+    public static getOrders(): Order[] {
+        return readJson<Order[]>('orders.json', []);
     }
 
-    public static getInventory() {
-        this.loadData();
-        return this._inventory;
+    public static saveOrders(orders: Order[]) {
+        writeJson('orders.json', orders);
     }
 
-    public static getStockForProduct(productId: string) {
-        this.loadData();
-        return this._inventory.filter(i => i.productId === productId);
+    public static getWishlist(): WishlistRecord[] {
+        return readJson<WishlistRecord[]>('wishlist.json', []);
+    }
+
+    public static saveWishlist(records: WishlistRecord[]) {
+        writeJson('wishlist.json', records);
     }
 }

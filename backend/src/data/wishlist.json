@@ -1,0 +1,12 @@
+[
+  {
+    "customerId": "CUS-001",
+    "productId": "PRD-302",
+    "addedAt": "2026-11-20T10:15:00.000Z"
+  },
+  {
+    "customerId": "CUS-001",
+    "productId": "PRD-201",
+    "addedAt": "2026-11-27T10:15:00.000Z"
+  }
+]

@@ -1,43 +1,43 @@
-import { Tool } from './Tool';
+import { Tool, ToolContext } from './Tool';
 import { OrderService } from '../services/order/OrderService';
 
 export class OrderTool implements Tool {
     public name = 'order_support';
-    public description = 'Tracks an order by order number or retrieves the order history for a customer.';
+    public description = 'Looks up the signed-in customer\'s orders: their recent order history, their latest order, or a specific order by number (e.g. ORD-10531). Use for questions like "where is my order", "what did I buy recently", "when will my headphones arrive".';
     public parameters = {
         type: 'object',
         properties: {
             action: {
                 type: 'string',
-                enum: ['track', 'history'],
-                description: 'The action to perform. Use "track" if the user provided an order number. Use "history" if they are asking about past purchases.'
+                enum: ['track', 'history', 'latest'],
+                description: '"track" when the user gives an order number, "latest" for their most recent order, "history" for past purchases.'
             },
-            identifier: {
+            orderNumber: {
                 type: 'string',
-                description: 'The order number (for "track") or customer ID (for "history").'
+                description: 'The order number, only for "track".'
             }
         },
-        required: ['action', 'identifier']
+        required: ['action']
     };
 
-    public async execute(args: any): Promise<any> {
-        const { action, identifier } = args;
-        if (!action || !identifier) throw new Error("Missing 'action' or 'identifier' for order_support tool");
+    public async execute(args: any, context: ToolContext): Promise<any> {
+        const { action, orderNumber } = args;
+        const customerOrders = OrderService.getCustomerOrders(context.customerId);
 
-        console.log(`[OrderTool] Executing action: ${action} for identifier: ${identifier}`);
-        
-        try {
-            if (action === 'track') {
-                const result = OrderService.trackOrder(identifier);
-                return result ? [result] : [];
-            } else if (action === 'history') {
-                const results = OrderService.getCustomerOrders(identifier);
-                return results;
-            }
-            return [];
-        } catch (error) {
-            console.error(`[OrderTool] Execution error for ${action}:`, error);
-            return [];
+        let orders = customerOrders;
+        if (action === 'track') {
+            const order = orderNumber ? OrderService.getOrderByNumber(orderNumber) : undefined;
+            // Customers can only see their own orders
+            orders = order && order.customerId === context.customerId ? [order] : [];
+        } else if (action === 'latest') {
+            orders = customerOrders.slice(0, 1);
+        } else {
+            orders = customerOrders.slice(0, 5);
         }
+
+        return {
+            type: 'order_results',
+            orders: orders.map(o => ({ ...o, total: OrderService.getOrderTotal(o) }))
+        };
     }
 }

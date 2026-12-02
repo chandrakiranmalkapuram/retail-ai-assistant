@@ -5,6 +5,7 @@ import { ProductComparisonTool } from './ProductComparisonTool';
 import { BasketTool } from './BasketTool';
 import { AccessoryRecommendationTool } from './AccessoryRecommendationTool';
 import { ShoppingDecisionTool } from './ShoppingDecisionTool';
+import { WishlistTool } from './WishlistTool';
 
 export class ToolRegistry {
     private static tools: Map<string, Tool> = new Map();
@@ -49,6 +50,7 @@ export class ToolRegistry {
         this.registerTool(new OrderTool());
         this.registerTool(new ProductComparisonTool());
         this.registerTool(new BasketTool());
+        this.registerTool(new WishlistTool());
     }
 }
 

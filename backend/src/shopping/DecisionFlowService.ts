@@ -2,27 +2,27 @@ import { DecisionSession } from './DecisionSession';
 import { DecisionKnowledge, Question } from './DecisionKnowledge';
 
 export class DecisionFlowService {
-    // Single in-memory session: fine for a single-user demo, would be keyed per user in production.
-    private static activeSession: DecisionSession | null = null;
+    // One in-progress questionnaire per chat conversation (in memory).
+    private static sessions = new Map<string, DecisionSession>();
 
-    public static getOrCreateSession(category: string): DecisionSession {
-        if (!this.activeSession || this.activeSession.category !== category.toLowerCase()) {
-            this.activeSession = new DecisionSession(category);
-        }
-        return this.activeSession;
+    public static getOrCreateSession(conversationId: string, category: string): DecisionSession {
+        const existing = this.sessions.get(conversationId);
+        if (existing && existing.category === category.toLowerCase()) return existing;
+        return this.startSession(conversationId, category);
     }
 
-    public static startSession(category: string): DecisionSession {
-        this.activeSession = new DecisionSession(category);
-        return this.activeSession;
+    public static startSession(conversationId: string, category: string): DecisionSession {
+        const session = new DecisionSession(category);
+        this.sessions.set(conversationId, session);
+        return session;
     }
 
-    public static getActiveSession(): DecisionSession | null {
-        return this.activeSession;
+    public static getActiveSession(conversationId: string): DecisionSession | undefined {
+        return this.sessions.get(conversationId);
     }
 
-    public static clearSession() {
-        this.activeSession = null;
+    public static clearSession(conversationId: string) {
+        this.sessions.delete(conversationId);
     }
 
     public static getNextQuestion(session: DecisionSession): Question | null {

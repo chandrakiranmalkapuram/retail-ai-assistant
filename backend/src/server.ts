@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import chatRoutes from './routes/chat.routes';
 import basketRoutes from './routes/basket.routes';
+import storeRoutes from './routes/store.routes';
 import { errorHandler } from './middleware/error.middleware';
 
 dotenv.config();
@@ -17,6 +18,7 @@ app.use(express.json());
 // Routes
 app.use('/api/chat', chatRoutes);
 app.use('/api/basket', basketRoutes);
+app.use('/api', storeRoutes);
 
 // Global Error Handling Middleware
 app.use(errorHandler);

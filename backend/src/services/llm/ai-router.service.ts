@@ -1,41 +1,69 @@
 import { ToolRegistry } from '../../tools/ToolRegistry';
+import { ToolContext } from '../../tools/Tool';
 import { LLMService } from './LLMService';
 import { DecisionFlowService } from '../../shopping/DecisionFlowService';
+import { ChatTurn } from '../../types';
 
 export interface RouteResult {
-    originalMessage: string;
     injectedContext?: string;
     toolData?: any;
 }
 
+const UI_ALREADY_SHOWN = 'The results are already shown to the user as cards in the chat. Do NOT list them or use bullet points.';
+
+/** How the assistant should phrase its reply for each kind of tool result. */
+const formattingRuleFor = (toolName: string, results: any): string => {
+    switch (results?.type) {
+        case 'comparison_results':
+            return `A comparison table is already shown to the user. Do NOT list the products. In a few sentences, explain the key differences in price, rating and features, then end with a bold "My recommendation:" line.`;
+        case 'decision_question':
+            return `Interactive option buttons are already shown. Ask the question ("${results.question.text}") in one short friendly sentence. Do NOT list the options.`;
+        case 'order_results':
+            return results.orders.length === 0
+                ? `No matching orders were found for this customer. Say so and suggest checking the order number (it looks like ORD-12345) or viewing "Your orders".`
+                : `${UI_ALREADY_SHOWN} Summarise in 1-2 sentences what matters most: status and expected delivery/collection date of the most relevant order.`;
+        case 'order_placed':
+            return `The order was placed and an order card is shown. Confirm it in 1-2 sentences, mentioning the order number and expected delivery date.`;
+        case 'wishlist_results':
+            return `${UI_ALREADY_SHOWN} ${results.message ? `Confirm this action first: "${results.message}". ` : ''}Briefly summarise the wishlist (how many items).`;
+        case 'basket_update':
+            return `Confirm the action taken ("${results.message || 'viewed the basket'}") and give the basket total in 1-2 sentences. Offer to checkout if the basket has items.`;
+        case 'product_results':
+            if (results.products?.length === 0) {
+                return `No products matched. Say so briefly and suggest a different budget, brand or a broader search.`;
+            }
+            if (toolName === 'accessory_recommendation') {
+                return `${UI_ALREADY_SHOWN} Explain in 1-2 sentences why these fit the customer's device, using this: "${results.explanation}".`;
+            }
+            return `${UI_ALREADY_SHOWN} Give a brief, friendly summary (1-2 sentences) and highlight one standout option.${results.source === 'argos' ? ' These are live results from Argos.co.uk because the store catalogue had no match; mention that.' : ''}`;
+        default:
+            return `Summarise the result briefly and helpfully.`;
+    }
+};
+
 export class AIRouterService {
     /**
-     * Intercepts user messages, uses LLM to select a tool from the ToolRegistry, and executes it.
+     * Uses the LLM to pick a tool from the ToolRegistry for the user's message, then runs it.
      */
-    public static async routeMessage(message: string, history: any[] = []): Promise<RouteResult> {
+    public static async routeMessage(message: string, history: ChatTurn[], context: ToolContext): Promise<RouteResult> {
         try {
-            console.log(`[AIRouterService] Analyzing intent for tool selection: "${message}"`);
-            
-            // Format history for context
-            const historyStr = history.map(h => `${h.role}: ${typeof h.content === 'string' ? h.content : JSON.stringify(h.content)}`).join('\n');
-
+            const historyStr = history.slice(-8).map(h => `${h.role}: ${h.content}`).join('\n');
             const tools = ToolRegistry.getToolDefinitions();
 
             // If a guided shopping questionnaire is waiting for an answer, tell the router explicitly
-            const activeSession = DecisionFlowService.getActiveSession();
+            const activeSession = DecisionFlowService.getActiveSession(context.conversationId);
             const pendingQuestion = activeSession ? DecisionFlowService.getNextQuestion(activeSession) : null;
             const pendingQuestionContext = activeSession && pendingQuestion
                 ? `\nActive Shopping Questionnaire:
 The assistant just asked: "${pendingQuestion.text}" (options: ${pendingQuestion.options.map(o => `"${o.label}"`).join(', ')}) for the category "${activeSession.category}".
 If the user's latest message answers this question, you MUST call "shopping_decision" with {"category": "${activeSession.category}", "answer": "<the user's message>"}. If they changed topic, pick the appropriate tool instead.\n`
                 : '';
-            
-            // Instruct the LLM to choose a tool based on the registry
+
             const classificationPrompt = `
-You are a smart router for a retail AI assistant. Your job is to select the most appropriate tool to handle the user's latest message based on the conversation history.
+You are the router for a retail shopping assistant. Select the most appropriate tool for the user's latest message, using the conversation history for context.
 
 Conversation History:
-${historyStr}
+${historyStr || '(none)'}
 
 User's latest message: "${message}"
 
@@ -43,95 +71,54 @@ Available Tools:
 ${JSON.stringify(tools, null, 2)}
 ${pendingQuestionContext}
 Instructions:
-1. Analyze the user's message and history.
-2. If the user's request is VAGUE (e.g., they ask for a product but do not specify details, or they ask to track an order but do not provide an order number), do NOT call a tool. Instead, respond with a JSON indicating no tool, so you can ask clarifying questions later.
-3. If a tool is required and you have enough information, select it from the Available Tools list. Note: For order history requests, use customer ID "CUS-001".
-4. You MUST respond with ONLY a valid JSON object in the following format. Do not include markdown code blocks or any other text.
-
-JSON Format:
+1. If the user wants a broad product category without details (e.g. "I want a laptop", "I need a new phone") and shopping_decision supports that category, use shopping_decision.
+2. Questions about the customer's own orders, deliveries, wishlist or basket always need a tool; the customer is already signed in, so never ask for a customer ID.
+3. General questions (store policies, opening hours, delivery costs, greetings, unrelated topics) do not need a tool.
+4. Respond with ONLY a valid JSON object, no markdown:
 {
   "tool": "name_of_tool_or_none",
-  "args": {
-    "arg1": "value1"
-  },
-  "reasoning": "A brief explanation of why you chose this tool or why you chose none."
-}
-
-If no tool is appropriate or the request is vague, use:
-{
-  "tool": "none",
-  "args": {},
-  "reasoning": "The request was too vague or didn't match a tool."
+  "args": { "arg1": "value1" },
+  "reasoning": "A brief explanation."
 }
 `;
 
-            const replyText = await LLMService.generateToolCall(classificationPrompt);
-            const reply = replyText.trim();
-            
-            // Clean up any potential markdown formatting the LLM might have ignored instructions and added
+            const reply = (await LLMService.generateToolCall(classificationPrompt)).trim();
+            // Strip markdown fences in case the model adds them anyway
             const jsonStr = reply.replace(/^```json\s*/i, '').replace(/\s*```$/i, '');
-            
+
             let parsed: any;
             try {
                 parsed = JSON.parse(jsonStr);
                 console.log(`[AIRouterService] Tool decision: ${parsed.tool}. Reasoning: ${parsed.reasoning}`);
-            } catch (parseError) {
-                console.error(`[AIRouterService] Failed to parse LLM tool selection JSON: ${reply}`);
-                return { originalMessage: message };
+            } catch {
+                console.error(`[AIRouterService] Failed to parse tool selection JSON: ${reply}`);
+                return {};
             }
 
-            if (parsed.tool === 'none') {
-                return {
-                    originalMessage: message,
-                    injectedContext: `The router determined that no tools were called, likely because the user's request was vague or general. If the user is asking for a product or tracking an order but missing details (like budget/brand or an order number), explicitly ask them for those missing details. If they are just chatting, respond naturally.`
-                };
+            if (!parsed.tool || parsed.tool === 'none') {
+                return {};
             }
 
-            // Look up the tool in the dynamic registry
             const tool = ToolRegistry.getTool(parsed.tool);
-            
-            if (tool) {
-                console.log(`[AIRouterService] Executing dynamically loaded tool: ${tool.name}`);
-                const results = await tool.execute(parsed.args);
-                
-                let resultsStr = JSON.stringify(results, null, 2);
-                if (results && results.length === 0) {
-                    resultsStr = "No results found.";
-                }
-                
-                let formattingRule = `CRITICAL FORMATTING RULE: The system has already displayed the products to the user in a UI. You MUST NOT list the products or output any markdown bullet points. Provide a brief, friendly, conversational summary of the results.`;
+            if (!tool) {
+                console.error(`[AIRouterService] LLM requested unknown tool: ${parsed.tool}`);
+                return {};
+            }
 
-                if (tool.name === 'product_comparison') {
-                    formattingRule = `CRITICAL FORMATTING RULE: The system has already displayed a comparison table to the user in the UI. You MUST NOT list the products or output any markdown bullet points. 
-Just explain the price differences, ratings, pros, cons, and best value in a detailed conversational analysis. 
-Finish your analysis with a bold 'My recommendation:' section.`;
-                } else if (tool.name === 'basket') {
-                    formattingRule = `CRITICAL FORMATTING RULE: The user has updated their basket or asked to view/checkout their basket. Politely summarize the action taken. If they checked out, present the Order Summary nicely.`;
-                } else if (results && results.type === 'product_results' && results.products?.length === 0) {
-                    formattingRule = `CRITICAL FORMATTING RULE: No exact products were found matching the exact filters. Politely explain that no exact matches exist and suggest refining the search by increasing the budget, choosing another brand, or browsing similar products in the category.`;
-                } else if (tool.name === 'accessory_recommendation') {
-                    formattingRule = `CRITICAL FORMATTING RULE: The system has already displayed the recommended accessories to the user in the UI. You MUST NOT list the products or output any markdown bullet points. You MUST politely incorporate the technical explanation generated by the CompatibilityService explaining WHY these accessories are compatible with their device.`;
-                } else if (results && results.type === 'decision_question') {
-                    formattingRule = `CRITICAL FORMATTING RULE: The system is asking the user a question to refine their shopping intent. Interactive option cards are already rendered in the UI. You MUST politely present the question ("${results.question.text}") and encourage the user to click one of the options below. DO NOT list the options in markdown!`;
-                }
+            console.log(`[AIRouterService] Executing tool: ${tool.name}`);
+            const results = await tool.execute(parsed.args || {}, context);
 
-                return {
-                    originalMessage: message,
-                    injectedContext: `The system automatically executed the tool "${tool.name}" with arguments ${JSON.stringify(parsed.args)}. Below are the results. Please summarize this politely and helpfully for the user.
-${formattingRule}
+            return {
+                injectedContext: `The system ran the tool "${tool.name}" with arguments ${JSON.stringify(parsed.args)}.
+FORMATTING RULE: ${formattingRuleFor(tool.name, results)}
 
 TOOL RESULTS:
-${resultsStr}`,
-                    toolData: results
-                };
-            } else {
-                console.error(`[AIRouterService] LLM requested unknown tool: ${parsed.tool}`);
-                return { originalMessage: message };
-            }
-            
+${JSON.stringify(results, null, 2)}`,
+                toolData: results
+            };
         } catch (error) {
-            console.error('[AIRouterService] Routing error, falling back to basic flow:', error);
-            return { originalMessage: message };
+            console.error('[AIRouterService] Routing error, falling back to a plain reply:', error);
+            return {};
         }
     }
 }

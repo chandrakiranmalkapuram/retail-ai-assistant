@@ -1,42 +1,26 @@
 import { Tool } from './Tool';
-import { ArgosProductSearchService } from '../services/product-search/ArgosProductSearchService';
-import { ProductRankerService } from '../services/product-search/ProductRankerService';
-import { ProductSearchResult } from '../../../shared/types/product.types';
+import { ProductFinderService } from '../services/product-search/ProductFinderService';
 
 export class ProductSearchTool implements Tool {
     public name = 'product_search';
-    public description = 'Searches the live product database for physical items. Use this when the user is looking to find, browse, or buy a specific product.';
+    public description = 'Searches for products to buy. Checks the store catalogue first and falls back to a live Argos.co.uk search. Use this when the user is looking for a specific kind of product (e.g. "Sony headphones", "gaming laptop under 1000").';
     public parameters = {
         type: 'object',
         properties: {
             query: {
                 type: 'string',
-                description: 'The product name or keywords to search for (e.g., "iphone", "gaming laptop under 1000").'
+                description: 'The product name or keywords to search for, including any brand or budget (e.g., "iphone", "gaming laptop under 1000").'
             }
         },
         required: ['query']
     };
 
-    private searchService: ArgosProductSearchService;
-    private rankerService: ProductRankerService;
-
-    constructor() {
-        this.searchService = new ArgosProductSearchService();
-        this.rankerService = new ProductRankerService();
-    }
-
     public async execute(args: any): Promise<any> {
         const query = args.query;
         if (!query) throw new Error("Missing 'query' argument for product_search tool");
-        console.log(`[ProductSearchTool] Executing search for: "${query}"`);
-        const results = await this.searchService.searchProducts(query);
-        
-        // Apply Ranking & Validation Engine
-        const rankedResults = this.rankerService.rankAndFilter(query, results);
-        
-        return {
-            type: 'product_results',
-            products: rankedResults
-        };
+        console.log(`[ProductSearchTool] Searching for: "${query}"`);
+
+        const { source, products } = await ProductFinderService.find(query);
+        return { type: 'product_results', source, products };
     }
 }

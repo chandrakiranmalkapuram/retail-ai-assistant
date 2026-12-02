@@ -59,7 +59,7 @@ export const DecisionKnowledge: Record<string, CategoryFlow> = {
                 id: "camera",
                 text: "How important is the camera?",
                 options: [
-                    { label: "Very important", value: "pro camera" },
+                    { label: "Very important", value: "camera" },
                     { label: "Not very important", value: "" }
                 ]
             }

@@ -2,60 +2,45 @@ import { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 import { LLMProvider } from './LLMProvider';
 import { OpenRouterProvider } from './OpenRouterProvider';
 import { GrokProvider } from './GrokProvider';
-import { PromptBuilderService } from './prompt-builder.service';
+import { buildSystemPrompt } from '../../config/prompt.config';
+import { ChatTurn } from '../../types';
 
+/**
+ * Stateless wrapper around the configured LLM provider. Each conversation's
+ * history is sent by the client, so chats stay independent and can be resumed.
+ */
 export class LLMService {
-    private static conversationHistory: ChatCompletionMessageParam[] = [];
-    private static readonly MAX_HISTORY = 20;
+    private static readonly MAX_HISTORY = 12;
     private static provider: LLMProvider;
 
     private static getProvider(): LLMProvider {
         if (!this.provider) {
             const providerName = process.env.LLM_PROVIDER?.toLowerCase();
-            if (providerName === 'grok') {
-                this.provider = new GrokProvider();
-            } else {
-                this.provider = new OpenRouterProvider();
-            }
+            this.provider = providerName === 'grok' ? new GrokProvider() : new OpenRouterProvider();
         }
         return this.provider;
     }
 
-    static getHistory(): ChatCompletionMessageParam[] {
-        return this.conversationHistory;
-    }
+    static async generateChatResponse(message: string, history: ChatTurn[], injectedContext?: string): Promise<string> {
+        const messages: ChatCompletionMessageParam[] = [
+            { role: 'system', content: buildSystemPrompt() },
+            ...history.slice(-this.MAX_HISTORY).map(turn => ({ role: turn.role, content: turn.content })),
+            { role: 'user', content: message }
+        ];
+        if (injectedContext) {
+            messages.push({ role: 'system', content: injectedContext });
+        }
 
-    static async generateChatResponse(message: string, injectedContext?: string): Promise<string> {
         try {
-            let messagesPayload = PromptBuilderService.buildChatPrompt(this.conversationHistory, message);
-
-            if (injectedContext) {
-                // Append the context securely as a system instruction before the generation
-                messagesPayload.push({ role: 'system', content: injectedContext });
-            }
-
-            const responseMessage = await this.getProvider().generateResponse(messagesPayload);
-
-            this.conversationHistory.push({ role: 'user', content: message });
-
-            const reply = responseMessage.content || "I'm sorry, I couldn't generate a response.";
-            this.conversationHistory.push({ role: 'assistant', content: reply });
-            this.enforceLimit();
-            return reply;
-
+            const response = await this.getProvider().generateResponse(messages);
+            return response.content || "Sorry, I couldn't come up with a reply. Please try asking again.";
         } catch (error) {
-            console.error("LLM Service Error:", error);
-            throw new Error("Failed to communicate with LLM API");
+            console.error('LLM Service Error:', error);
+            throw new Error('Failed to communicate with LLM API');
         }
     }
 
     static async generateToolCall(prompt: string): Promise<string> {
         return this.getProvider().generateToolCall(prompt);
-    }
-
-    private static enforceLimit() {
-        if (this.conversationHistory.length > this.MAX_HISTORY) {
-            this.conversationHistory = this.conversationHistory.slice(-this.MAX_HISTORY);
-        }
     }
 }

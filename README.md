@@ -49,23 +49,27 @@ The long-term goal of the Retail AI Platform is to become a universal, plug-and-
 
 ## ✨ Features
 
-Here is everything implemented in the platform so far:
+**The store (Stockroom, a demo retailer)**
+- ✅ **Browse & search:** 36 products across 8 categories, with brand filters, sorting and product pages.
+- ✅ **Basket & checkout:** Home delivery (free over £30) or free click & collect from 5 stores.
+- ✅ **Orders:** Order history and a delivery tracker for every order, including the ones you place.
+- ✅ **Wishlist:** Save products for later from any product tile or page.
 
-- ✅ **Guided Shopping:** For broad requests (*"I want a laptop"*), the assistant asks clickable questions (OS, use case, budget) and turns the answers into a precise search.
-- ✅ **AI Tool Registry:** Dynamically registers and routes tools for the LLM to execute.
-- ✅ **Modular Provider Pattern:** Highly scalable architecture for multi-retailer support.
-- ✅ **Live Product Search (Two-Stage):** Discovers URLs via Tavily API, then uses Puppeteer & Cheerio to scrape and parse official Argos HTML for maximum accuracy.
-- ✅ **Relevance Ranking:** Every result is scored on category, brand, budget and availability, so a phone search doesn't return phone cases and over-budget items are filtered out.
-- ✅ **Accessory Recommendations:** *"What ink do I need for my HP DeskJet 2710?"* maps the device to the right accessory and explains why it's compatible.
-- ✅ **Comparison Tray:** Interactive frontend tray to queue up to 4 products before initiating an AI-powered comparison.
-- ✅ **Shopping Basket:** Add live Argos products from any product card, manage quantities in the basket sidebar, and view or checkout through chat.
-- ✅ **Order Tracking & History:** Order tracking and previous order lookup (against a sample order dataset).
-- ✅ **Conversation Sidebar:** ChatGPT-style sidebar to manage multiple chats, search history, pin conversations, and auto-generate titles.
-- ✅ **Conversation Memory:** Context-aware chat that remembers earlier messages.
-- ✅ **Structured JSON Responses:** Replaced brittle markdown parsing with robust JSON UI rendering.
-- ✅ **React Frontend:** Fast, modern, and highly responsive user interface with dynamic theme switching (Dark/Light mode).
-- ✅ **Multi-LLM Support:** Dynamic `LLM_PROVIDER` layer supporting both **Grok (xAI)** and **OpenRouter** (Gemini/Claude/etc) without code changes.
-- ✅ **Responsive Chat UI:** Built with Tailwind CSS.
+**The AI assistant (bottom-right corner, on every page)**
+- ✅ **Open, close, come back:** The chat keeps going while you browse; start a new chat or continue an old one from "Your chats".
+- ✅ **Knows your account:** *"Where is my latest order?"*, *"What have I ordered recently?"*, *"What's on my wishlist?"*
+- ✅ **Shops for you:** *"Add the AirPods Pro to my basket"*, then *"Checkout"* places a real order.
+- ✅ **Guided shopping:** *"I want a laptop"* asks clickable questions (OS, use, budget) and finds a match.
+- ✅ **Accessories:** *"What ink does the HP DeskJet 2720 use?"* explains compatibility and shows the right cartridges.
+- ✅ **Compare:** Tick products in the chat, or ask *"Compare the PS5 and Xbox Series S"*.
+- ✅ **Store questions:** Delivery costs, returns, opening hours and price promise.
+- ✅ **Live Argos search:** If the store doesn't stock something, the assistant searches Argos.co.uk live (Tavily + Puppeteer + Cheerio).
+
+**Under the hood**
+- ✅ **AI Tool Registry:** The LLM picks one of 7 tools (search, guided shopping, accessories, compare, orders, basket, wishlist).
+- ✅ **Relevance ranking:** Results are scored on category, brand, budget and stock, so a phone search doesn't return phone cases.
+- ✅ **Independent conversations:** Each chat sends its own history, so chats never mix and survive a server restart.
+- ✅ **Multi-LLM:** OpenRouter (any model, default Claude Haiku 5.5) or Grok (xAI), chosen in `.env`.
 
 ---
 
@@ -116,7 +120,10 @@ graph LR
 retail-ai-platform/
 ├── frontend/                     # React + Vite UI
 │   ├── src/
-│   │   ├── components/           # UI components (ChatWindow, ProductCard, BasketSidebar)
+│   │   ├── assistant/            # The floating AI assistant (widget, chat state, result cards)
+│   │   ├── components/           # Store UI (header, product tiles, price tags, product art)
+│   │   ├── pages/                # Home, category/search, product, basket, checkout, orders, wishlist
+│   │   ├── store/                # Basket, wishlist and customer state
 │   │   ├── types/                # TypeScript interfaces
 │   │   ├── App.tsx               # Main application view
 │   │   └── index.css             # Tailwind styling
@@ -145,15 +152,12 @@ retail-ai-platform/
 
 ## 🚀 Current Demo
 
-What can users currently do in the application?
-- **Search Products:** *"Find me a Samsung phone under £800"*
-- **Guided Shopping:** *"I want a laptop"*, then answer the clickable questions to get tailored results.
-- **Find Accessories:** *"What ink do I need for my HP DeskJet 2710?"* or *"I need a case for my iPhone 17"*
-- **Manage Basket:** Click **Add to basket** on any product card, then *"Show my basket"* or *"Checkout"*
-- **Compare Products:** *"Compare iPhone 16 and Samsung Galaxy S25"* to see side-by-side analysis.
-- **Track Orders:** *"Where is order ORD-010?"*
-- **View Previous Orders:** *"What did I buy last month?"*
-- **Ask Shopping Questions:** Have natural conversations about product features.
+You're signed in as the demo customer **Alex Morgan**, who already has a few orders (one out for delivery, one shipped). Try:
+1. Open the assistant and ask *"Where is my latest order?"*
+2. *"I want a laptop"* and click through the questions.
+3. *"What ink does the HP DeskJet 2720 use?"*
+4. Add something to your basket, check out with click & collect, then ask the assistant about your new order.
+5. *"What's your returns policy?"* or any general question.
 
 ---
 
@@ -170,7 +174,8 @@ What can users currently do in the application?
 - [x] AI Shopping Basket
 - [x] Live Web Search Integration (Tavily)
 - [x] Structured JSON UI Rendering
-- [x] ChatGPT-Style Conversation Sidebar
+- [x] Full demo store (catalogue, basket, checkout, orders, wishlist)
+- [x] Floating assistant with saved conversations
 - [x] Guided Shopping Questions
 - [x] Accessory Compatibility Recommendations
 - [x] Relevance Ranking & Filtering
@@ -213,8 +218,10 @@ cd retail-ai-assistant
 Create a `.env` file in the `backend/` directory:
 ```env
 PORT=3001
-# Choose 'grok' or 'openrouter'
-LLM_PROVIDER=grok
+# Choose 'openrouter' (default) or 'grok'. Both need credits on your account.
+LLM_PROVIDER=openrouter
+# Optional: any model ID from https://openrouter.ai/models (default: anthropic/claude-haiku-5.5)
+OPENROUTER_MODEL=anthropic/claude-haiku-5.5
 XAI_API_KEY=your_xai_api_key_here
 OPENROUTER_API_KEY=your_openrouter_api_key_here
 TAVILY_API_KEY=your_tavily_api_key_here
@@ -224,6 +231,7 @@ TAVILY_API_KEY=your_tavily_api_key_here
 ```bash
 cd backend
 npm install
+npm run seed   # creates the demo catalogue, customer and orders (dates relative to today)
 npm run dev
 ```
 *The backend will start on `http://localhost:3001`.*

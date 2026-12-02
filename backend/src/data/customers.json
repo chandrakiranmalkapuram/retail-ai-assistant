@@ -1,62 +1,35 @@
 [
   {
     "id": "CUS-001",
-    "name": "Alice Smith",
-    "email": "customer1@example.com",
-    "phone": "+44 7700 900100"
+    "name": "Alex Morgan",
+    "email": "alex.morgan@example.com",
+    "phone": "07700 900123",
+    "address": {
+      "line1": "14 Carpenters Road",
+      "city": "London",
+      "postcode": "E15 2DU"
+    }
   },
   {
     "id": "CUS-002",
-    "name": "Bob Jones",
-    "email": "customer2@example.com",
-    "phone": "+44 7700 900101"
+    "name": "Priya Shah",
+    "email": "priya.shah@example.com",
+    "phone": "07700 900456",
+    "address": {
+      "line1": "3 Mill Lane",
+      "city": "Ilford",
+      "postcode": "IG1 2PL"
+    }
   },
   {
     "id": "CUS-003",
-    "name": "Charlie Brown",
-    "email": "customer3@example.com",
-    "phone": "+44 7700 900102"
-  },
-  {
-    "id": "CUS-004",
-    "name": "Diana Prince",
-    "email": "customer4@example.com",
-    "phone": "+44 7700 900103"
-  },
-  {
-    "id": "CUS-005",
-    "name": "Evan Davis",
-    "email": "customer5@example.com",
-    "phone": "+44 7700 900104"
-  },
-  {
-    "id": "CUS-006",
-    "name": "Fiona Gallagher",
-    "email": "customer6@example.com",
-    "phone": "+44 7700 900105"
-  },
-  {
-    "id": "CUS-007",
-    "name": "George Michael",
-    "email": "customer7@example.com",
-    "phone": "+44 7700 900106"
-  },
-  {
-    "id": "CUS-008",
-    "name": "Hannah Montana",
-    "email": "customer8@example.com",
-    "phone": "+44 7700 900107"
-  },
-  {
-    "id": "CUS-009",
-    "name": "Ian McKellen",
-    "email": "customer9@example.com",
-    "phone": "+44 7700 900108"
-  },
-  {
-    "id": "CUS-0010",
-    "name": "Julia Roberts",
-    "email": "customer10@example.com",
-    "phone": "+44 7700 900109"
+    "name": "Tom Hughes",
+    "email": "tom.hughes@example.com",
+    "phone": "07700 900789",
+    "address": {
+      "line1": "88 Hoe Street",
+      "city": "London",
+      "postcode": "E17 4QR"
+    }
   }
 ]

@@ -17,7 +17,7 @@ export class GrokProvider implements LLMProvider {
 
     async generateResponse(messages: ChatCompletionMessageParam[], tools?: any[]): Promise<ChatCompletionMessage> {
         const completion = await this.openai.chat.completions.create({
-            model: 'grok-2-latest',
+            model: process.env.XAI_MODEL || 'grok-2-latest',
             messages,
             max_tokens: 1000,
             ...(tools && tools.length > 0 ? { tools, tool_choice: 'auto' } : {})
@@ -32,7 +32,7 @@ export class GrokProvider implements LLMProvider {
 
     async generateToolCall(prompt: string): Promise<string> {
         const completion = await this.openai.chat.completions.create({
-            model: 'grok-2-latest',
+            model: process.env.XAI_MODEL || 'grok-2-latest',
             messages: [{ role: 'user', content: prompt }],
             max_tokens: 200,
         });

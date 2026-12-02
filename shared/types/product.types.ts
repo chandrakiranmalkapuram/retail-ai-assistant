@@ -8,6 +8,7 @@ export interface Product {
     rating?: number | string | null;
     availability: boolean | string | null;
     description: string | null;
+    category?: string; // set for products from the store's own catalogue
 }
 
 export interface ProductSearchResult extends Product {

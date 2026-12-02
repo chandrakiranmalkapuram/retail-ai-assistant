@@ -1,82 +1,64 @@
-import { Tool } from './Tool';
+import { Tool, ToolContext } from './Tool';
 import { BasketService } from '../services/basket/BasketService';
+import { OrderService } from '../services/order/OrderService';
+import { ProductFinderService } from '../services/product-search/ProductFinderService';
 
 export class BasketTool implements Tool {
     name = 'basket';
-    description = 'Use this tool to manage the user\'s shopping basket (cart): view it, clear it, or checkout. Users add products with the "Add to basket" button on product cards.';
+    description = 'Manages the shopping basket: view it, add or remove a store product by name, clear it, or checkout (place the order for home delivery).';
     public parameters = {
         type: 'object',
         properties: {
             action: {
                 type: 'string',
-                enum: ['add', 'remove', 'updateQuantity', 'view', 'clear', 'checkout'],
-                description: 'The action to perform on the basket.'
+                enum: ['view', 'add', 'remove', 'clear', 'checkout']
             },
-            productId: {
+            productName: {
                 type: 'string',
-                description: 'The ID of the product to add/remove/update.'
-            },
-            quantity: {
-                type: 'number',
-                description: 'The new quantity for the product (only for updateQuantity).'
+                description: 'The product name, for "add" or "remove" (e.g. "AirPods Pro", "PS5").'
             }
         },
         required: ['action']
     };
 
-    async execute(args: Record<string, any>): Promise<any> {
-        const { action, productId, quantity } = args;
+    async execute(args: any, context: ToolContext): Promise<any> {
+        const { action, productName } = args;
 
         try {
-            let summary = '';
-            switch (action) {
-                case 'add':
-                    if (!productId) { summary = "Error: Please specify a productId to add."; break; }
-                    const addedBasket = BasketService.addItem(productId);
-                    summary = `Added item to basket. The basket now has ${addedBasket.totalQuantity} items totaling £${addedBasket.totalPrice.toFixed(2)}.`;
-                    break;
-                case 'remove':
-                    if (!productId) { summary = "Error: Please specify a productId to remove."; break; }
-                    const removedBasket = BasketService.removeItem(productId);
-                    summary = `Removed item from basket. The basket now has ${removedBasket.totalQuantity} items totaling £${removedBasket.totalPrice.toFixed(2)}.`;
-                    break;
-                case 'updateQuantity':
-                    if (!productId || typeof quantity !== 'number') { summary = "Error: Please specify a productId and a valid quantity."; break; }
-                    const updatedBasket = BasketService.updateQuantity(productId, quantity);
-                    summary = `Updated item quantity. The basket now has ${updatedBasket.totalQuantity} items totaling £${updatedBasket.totalPrice.toFixed(2)}.`;
-                    break;
-                case 'view':
-                    const currentBasket = BasketService.getBasket();
-                    if (currentBasket.items.length === 0) {
-                        summary = "The basket is empty.";
-                    } else {
-                        const itemsList = currentBasket.items.map(item => 
-                            `- ${item.quantity}x ${item.product.name} (£${item.price.toFixed(2)} each)`
-                        ).join('\n');
-                        summary = `Current basket:\n${itemsList}\n\nTotal: £${currentBasket.totalPrice.toFixed(2)}`;
-                    }
-                    break;
-                case 'clear':
-                    BasketService.clearBasket();
-                    summary = "The basket has been cleared.";
-                    break;
-                case 'checkout':
-                    const checkoutBasket = BasketService.getBasket();
-                    if (checkoutBasket.items.length === 0) {
-                        summary = "Cannot checkout. The basket is empty.";
-                    } else {
-                        summary = `ORDER SUMMARY:\n` +
-                            checkoutBasket.items.map(i => `- ${i.quantity}x ${i.product.name} (£${i.subtotal.toFixed(2)})`).join('\n') +
-                            `\n\nTotal Amount: £${checkoutBasket.totalPrice.toFixed(2)}\nEstimated Delivery: 2-3 business days.`;
-                        BasketService.clearBasket();
-                    }
-                    break;
-                default:
-                    summary = `Error: Unknown basket action '${action}'. Valid actions: add, remove, updateQuantity, view, clear, checkout.`;
+            if (action === 'checkout') {
+                const order = OrderService.placeOrder(context.customerId, { fulfilment: 'delivery' });
+                return { type: 'order_placed', orders: [{ ...order, total: OrderService.getOrderTotal(order) }] };
             }
-            return { type: 'basket_update', summary };
+
+            let message = '';
+            if (action === 'add' || action === 'remove') {
+                const product = productName ? ProductFinderService.findCatalogueProduct(productName) : undefined;
+                if (!product) {
+                    message = `No store product matched "${productName}".`;
+                } else if (action === 'add') {
+                    BasketService.addItem(product.id);
+                    message = `Added ${product.name} to the basket.`;
+                } else {
+                    BasketService.removeItem(product.id);
+                    message = `Removed ${product.name} from the basket.`;
+                }
+            } else if (action === 'clear') {
+                BasketService.clearBasket();
+                message = 'The basket has been cleared.';
+            }
+
+            const basket = BasketService.getBasket();
+            return {
+                type: 'basket_update',
+                message,
+                basket: {
+                    items: basket.items.map(i => ({ name: i.product.name, quantity: i.quantity, subtotal: i.subtotal })),
+                    totalQuantity: basket.totalQuantity,
+                    totalPrice: basket.totalPrice
+                }
+            };
         } catch (error: any) {
-            return { type: 'basket_update', summary: `Error managing basket: ${error.message}` };
+            return { type: 'basket_update', message: `Error: ${error.message}` };
         }
     }
 }

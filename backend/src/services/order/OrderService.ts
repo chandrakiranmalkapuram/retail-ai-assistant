@@ -1,60 +1,72 @@
 import { RetailDataService } from '../RetailDataService';
-import { Order } from '../../types/order.types';
+import { BasketService } from '../basket/BasketService';
+import { CheckoutRequest, Order } from '../../../../shared/types/store.types';
+
+const DAY = 24 * 60 * 60 * 1000;
 
 export class OrderService {
-    /**
-     * Gets an order by its order number.
-     * @param orderNumber The order number (e.g. ORD-001)
-     */
     public static getOrderByNumber(orderNumber: string): Order | undefined {
-        // The RetailDataService caches the JSON in memory
-        // We use any casting here because the RetailDataService types are loose, 
-        // but we cast it to our strict Order interface.
-        const orders = (RetailDataService as any)._orders || [];
-        if (orders.length === 0) {
-            RetailDataService.loadData();
-        }
-        const loadedOrders = (RetailDataService as any)._orders as Order[];
-        return loadedOrders.find(o => o.orderId === orderNumber);
+        const normalized = orderNumber.trim().toUpperCase();
+        return RetailDataService.getOrders().find(o => o.orderId === normalized);
     }
 
-    /**
-     * Retrieves all orders for a specific customer.
-     * @param customerId The ID of the customer
-     */
+    /** All orders for a customer, newest first. */
     public static getCustomerOrders(customerId: string): Order[] {
-        const orders = RetailDataService.getOrdersByCustomer(customerId) as Order[];
-        // Sort descending by date
-        return orders.sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+        return RetailDataService.getOrders()
+            .filter(o => o.customerId === customerId)
+            .sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
     }
 
-    /**
-     * Retrieves the latest single order for a customer.
-     * @param customerId The ID of the customer
-     */
-    public static getLatestOrder(customerId: string): Order | undefined {
-        const customerOrders = this.getCustomerOrders(customerId);
-        if (customerOrders.length > 0) {
-            return customerOrders[0]; // Already sorted descending
-        }
-        return undefined;
+    public static getOrderTotal(order: Order): number {
+        const total = order.products.reduce((sum, item) => sum + item.priceAtTime * item.quantity, 0) + (order.deliveryCharge ?? 0);
+        return Math.round(total * 100) / 100;
     }
 
-    /**
-     * Tracks an order and returns its status and courier details.
-     * @param orderNumber The order number to track
-     */
-    public static trackOrder(orderNumber: string): Partial<Order> | undefined {
-        const order = this.getOrderByNumber(orderNumber);
-        if (order) {
-            return {
-                orderId: order.orderId,
-                status: order.status,
-                trackingNumber: order.trackingNumber,
-                courier: order.courier,
-                deliveryDate: order.deliveryDate
-            };
+    /** Free click & collect, and free delivery over £30 (see STORE_POLICIES). */
+    public static getDeliveryCharge(subtotal: number, fulfilment: CheckoutRequest['fulfilment']): number {
+        return fulfilment === 'collection' || subtotal >= 30 ? 0 : 3.95;
+    }
+
+    /** Turns the current basket into an order and empties the basket. */
+    public static placeOrder(customerId: string, request: CheckoutRequest): Order {
+        const basket = BasketService.getBasket();
+        if (basket.items.length === 0) {
+            throw new Error('Your basket is empty.');
         }
-        return undefined;
+
+        const orders = RetailDataService.getOrders();
+        const lastNumber = Math.max(10000, ...orders.map(o => parseInt(o.orderId.replace(/\D/g, ''), 10) || 0));
+        const now = Date.now();
+        const isCollection = request.fulfilment === 'collection';
+        const store = isCollection ? RetailDataService.getStores().find(s => s.storeId === request.storeId) : undefined;
+        if (isCollection && !store) {
+            throw new Error('Choose a store to collect from.');
+        }
+
+        const order: Order = {
+            orderId: `ORD-${lastNumber + 1}`,
+            customerId,
+            products: basket.items.map(item => ({
+                productId: item.product.id,
+                name: item.product.name || 'Product',
+                category: item.product.category,
+                image: item.product.image,
+                quantity: item.quantity,
+                priceAtTime: item.price
+            })),
+            status: 'Processing',
+            orderDate: new Date(now).toISOString(),
+            deliveryDate: new Date(now + (isCollection ? 0.2 : 2) * DAY).toISOString(),
+            trackingNumber: null,
+            courier: null,
+            paymentMethod: 'Visa ending 4242',
+            deliveryCharge: this.getDeliveryCharge(basket.totalPrice, request.fulfilment),
+            fulfilment: request.fulfilment,
+            ...(store ? { collectionStore: store.name } : {})
+        };
+
+        RetailDataService.saveOrders([...orders, order]);
+        BasketService.clearBasket();
+        return order;
     }
 }

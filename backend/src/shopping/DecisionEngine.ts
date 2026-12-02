@@ -3,25 +3,21 @@ import { FlowResolver } from './FlowResolver';
 import { ProductSearchTool } from '../tools/ProductSearchTool';
 
 export class DecisionEngine {
-    private searchTool: ProductSearchTool;
+    private searchTool = new ProductSearchTool();
 
-    constructor() {
-        this.searchTool = new ProductSearchTool();
-    }
-
-    public async execute(category: string, answer?: string): Promise<any> {
+    public async execute(conversationId: string, category: string, answer?: string): Promise<any> {
         console.log(`[DecisionEngine] category=${category}, answer=${answer}`);
+
         // No answer means the user is starting a fresh questionnaire
         const session = answer
-            ? DecisionFlowService.getOrCreateSession(category)
-            : DecisionFlowService.startSession(category);
+            ? DecisionFlowService.getOrCreateSession(conversationId, category)
+            : DecisionFlowService.startSession(conversationId, category);
 
         if (answer) {
             DecisionFlowService.processAnswer(session, answer);
         }
 
         const nextQuestion = DecisionFlowService.getNextQuestion(session);
-
         if (nextQuestion) {
             return {
                 type: 'decision_question',
@@ -30,14 +26,11 @@ export class DecisionEngine {
             };
         }
 
-        // Flow complete
+        // All questions answered: search with the refined query
         const refinedQuery = FlowResolver.resolveToQuery(session);
-        console.log(`[DecisionEngine] Flow complete. Executing refined query: "${refinedQuery}"`);
-        
-        // Clear session so they can start a new flow next time
-        DecisionFlowService.clearSession();
+        console.log(`[DecisionEngine] Flow complete. Searching for: "${refinedQuery}"`);
+        DecisionFlowService.clearSession(conversationId);
 
-        const searchResults = await this.searchTool.execute({ query: refinedQuery });
-        return searchResults;
+        return this.searchTool.execute({ query: refinedQuery });
     }
 }

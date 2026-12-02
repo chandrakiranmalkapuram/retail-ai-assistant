@@ -30,7 +30,7 @@ export class BasketService {
 
     public static calculateTotals(items: BasketItem[]): Basket {
         const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
-        const totalPrice = items.reduce((sum, item) => sum + item.subtotal, 0);
+        const totalPrice = Math.round(items.reduce((sum, item) => sum + item.subtotal, 0) * 100) / 100;
         return { items, totalQuantity, totalPrice };
     }
 
@@ -69,11 +69,12 @@ export class BasketService {
         return {
             id: product.id,
             name: product.name,
-            brand: product.brand || 'Unknown',
+            brand: product.brand,
+            category: product.category,
             price: product.price,
-            image: product.image_url || product.images?.[0] || '',
-            url: product.url || null,
-            rating: product.rating || 0,
+            image: null,
+            url: null,
+            rating: product.rating,
             availability: product.stock > 0 ? 'In Stock' : 'Out of Stock',
             description: product.description
         };

@@ -1,4 +1,4 @@
-import { Tool } from './Tool';
+import { Tool, ToolContext } from './Tool';
 import { DecisionEngine } from '../shopping/DecisionEngine';
 import { DecisionKnowledge } from '../shopping/DecisionKnowledge';
 
@@ -27,12 +27,12 @@ export class ShoppingDecisionTool implements Tool {
         this.engine = new DecisionEngine();
     }
 
-    public async execute(args: any): Promise<any> {
+    public async execute(args: any, context: ToolContext): Promise<any> {
         const { category, answer } = args;
         if (!category) {
             throw new Error("Missing 'category' for shopping_decision tool");
         }
         
-        return await this.engine.execute(category, answer);
+        return this.engine.execute(context.conversationId, category, answer);
     }
 }

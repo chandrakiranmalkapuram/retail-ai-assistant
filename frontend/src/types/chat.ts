@@ -1,8 +1,11 @@
-export interface Message {
-    id: number;
-    role: "user" | "assistant";
+export interface ChatTurn {
+    role: 'user' | 'assistant';
     content: string;
-    data?: any;
+}
+
+export interface Message extends ChatTurn {
+    id: number;
+    data?: any; // structured tool results rendered as cards (products, orders, questions...)
     timestamp: number;
 }
 
@@ -12,5 +15,4 @@ export interface Conversation {
     createdAt: number;
     updatedAt: number;
     messages: Message[];
-    isPinned?: boolean;
 }

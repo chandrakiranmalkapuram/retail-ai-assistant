@@ -14,17 +14,19 @@ export class ProductRankerService {
         const queryLower = query.toLowerCase();
         
         // 1. Heuristic Parsing
-        const maxPriceMatch = queryLower.match(/up to (£?\d+|\d+)/i) || queryLower.match(/max price.*?is (£?\d+|\d+)/i) || queryLower.match(/under (£?\d+|\d+)/i);
-        const maxPrice = maxPriceMatch ? parseFloat(maxPriceMatch[1].replace(/£/g, '')) : null;
+        const maxPriceMatch = queryLower.match(/(?:up to|under|below|less than|max price.*?is) £?(\d+)/i);
+        const maxPrice = maxPriceMatch ? parseFloat(maxPriceMatch[1]) : null;
 
         const checkCategory = !options.isAccessorySearch;
-        const isPhones = checkCategory && (queryLower.includes('phone') || queryLower.includes('mobile'));
-        const isLaptops = checkCategory && (queryLower.includes('laptop') || queryLower.includes('macbook'));
-        const isTvs = checkCategory && (queryLower.includes('tv') || queryLower.includes('television'));
+        // Whole-word checks, so "headphones" isn't mistaken for a phone search
+        const isPhones = checkCategory && /\b(phones?|mobiles?|smartphones?|iphone)\b/.test(queryLower);
+        const isLaptops = checkCategory && /\b(laptops?|macbook|notebook|chromebook)\b/.test(queryLower);
+        const isTvs = checkCategory && /\b(tvs?|televisions?)\b/.test(queryLower);
+        const requiredCategory = isPhones ? 'phones' : isLaptops ? 'laptops' : isTvs ? 'tvs' : null;
 
-        // Simple brand extraction
-        const commonBrands = ['apple', 'samsung', 'google', 'dell', 'hp', 'lenovo', 'asus', 'lg', 'sony', 'hisense', 'oneplus'];
-        const extractedBrands = commonBrands.filter(b => queryLower.includes(b));
+        const commonBrands = ['apple', 'samsung', 'google', 'dell', 'hp', 'lenovo', 'asus', 'acer', 'lg', 'sony', 'hisense', 'oneplus',
+            'motorola', 'microsoft', 'nintendo', 'jbl', 'canon', 'epson', 'amazon', 'philips', 'ninja', 'shark', 'breville'];
+        const extractedBrands = commonBrands.filter(b => new RegExp(`\\b${b}\\b`).test(queryLower));
 
         const rankedProducts = products.map(product => {
             const nameLower = (product.name || '').toLowerCase();
@@ -35,7 +37,11 @@ export class ProductRankerService {
 
             // 1. Category Match (30 pts)
             let isCategoryValid = true;
-            if (isPhones) {
+            if (requiredCategory && product.category) {
+                // Store catalogue products carry their category, so trust it
+                isCategoryValid = product.category === requiredCategory;
+                score += 30;
+            } else if (isPhones) {
                 // Exclude accessories
                 if (nameLower.includes('case') || nameLower.includes('charger') || nameLower.includes('headphones') || nameLower.includes('watch') || nameLower.includes('tv')) {
                     isCategoryValid = false;

@@ -1,42 +1,42 @@
 [
   {
-    "storeId": "STR-DAG",
-    "name": "Argos Dagenham",
-    "postcode": "RM10 8TX",
-    "city": "Dagenham",
-    "latitude": 51.5386,
-    "longitude": 0.1482
+    "storeId": "STR-001",
+    "name": "Stratford",
+    "postcode": "E15 1XQ",
+    "city": "London",
+    "latitude": 51.543,
+    "longitude": -0.0036
   },
   {
-    "storeId": "STR-ILF",
-    "name": "Argos Ilford",
+    "storeId": "STR-002",
+    "name": "Canary Wharf",
+    "postcode": "E14 5AB",
+    "city": "London",
+    "latitude": 51.5054,
+    "longitude": -0.0235
+  },
+  {
+    "storeId": "STR-003",
+    "name": "Ilford",
     "postcode": "IG1 1RS",
     "city": "Ilford",
-    "latitude": 51.5595,
-    "longitude": 0.076
+    "latitude": 51.5588,
+    "longitude": 0.0711
   },
   {
-    "storeId": "STR-ROM",
-    "name": "Argos Romford",
-    "postcode": "RM1 1ER",
+    "storeId": "STR-004",
+    "name": "Walthamstow",
+    "postcode": "E17 7JN",
+    "city": "London",
+    "latitude": 51.583,
+    "longitude": -0.0199
+  },
+  {
+    "storeId": "STR-005",
+    "name": "Romford",
+    "postcode": "RM1 3ER",
     "city": "Romford",
-    "latitude": 51.5794,
-    "longitude": 0.1804
-  },
-  {
-    "storeId": "STR-BAR",
-    "name": "Argos Barking",
-    "postcode": "IG11 8RU",
-    "city": "Barking",
-    "latitude": 51.5401,
-    "longitude": 0.0811
-  },
-  {
-    "storeId": "STR-LAK",
-    "name": "Argos Lakeside",
-    "postcode": "RM20 2ZP",
-    "city": "West Thurrock (Lakeside)",
-    "latitude": 51.4883,
-    "longitude": 0.2829
+    "latitude": 51.5768,
+    "longitude": 0.1801
   }
 ]

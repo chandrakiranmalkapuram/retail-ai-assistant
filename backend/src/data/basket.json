@@ -1,1 +1,36 @@
-[]
+[
+  {
+    "product": {
+      "id": "PRD-204",
+      "name": "ASUS TUF Gaming A15 RTX 4060 16GB 1TB",
+      "brand": "ASUS",
+      "category": "laptops",
+      "price": 999,
+      "image": null,
+      "url": null,
+      "rating": 4.6,
+      "availability": "In Stock",
+      "description": "Serious gaming performance with a 144Hz display and military-grade durability."
+    },
+    "quantity": 1,
+    "price": 999,
+    "subtotal": 999
+  },
+  {
+    "product": {
+      "id": "PRD-202",
+      "name": "HP 15-inch Laptop Intel Core i5 16GB 512GB",
+      "brand": "HP",
+      "category": "laptops",
+      "price": 549,
+      "image": null,
+      "url": null,
+      "rating": 4.4,
+      "availability": "In Stock",
+      "description": "A dependable everyday laptop for work, study and streaming."
+    },
+    "quantity": 1,
+    "price": 549,
+    "subtotal": 549
+  }
+]
