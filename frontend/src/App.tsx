@@ -30,7 +30,9 @@ const initConversations = (): Conversation[] => {
           messages: messages
         }];
       }
-    } catch (e) {}
+    } catch {
+      // Ignore corrupt legacy data and start fresh
+    }
   }
 
   return [];

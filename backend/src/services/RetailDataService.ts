@@ -6,7 +6,6 @@ export class RetailDataService {
     private static _products: any[] = [];
     private static _orders: any[] = [];
     private static _stores: any[] = [];
-    private static _compatibility: Record<string, string[]> = {};
     private static _inventory: any[] = [];
     private static _isLoaded = false;
 
@@ -24,7 +23,6 @@ export class RetailDataService {
             this._products = JSON.parse(fs.readFileSync(path.join(dataDir, 'products.json'), 'utf-8'));
             this._orders = JSON.parse(fs.readFileSync(path.join(dataDir, 'orders.json'), 'utf-8'));
             this._stores = JSON.parse(fs.readFileSync(path.join(dataDir, 'stores.json'), 'utf-8'));
-            this._compatibility = JSON.parse(fs.readFileSync(path.join(dataDir, 'compatibility.json'), 'utf-8'));
             this._inventory = JSON.parse(fs.readFileSync(path.join(dataDir, 'inventory.json'), 'utf-8'));
             this._isLoaded = true;
             console.log('Curated Retail JSON database loaded successfully.');
@@ -61,11 +59,6 @@ export class RetailDataService {
     public static getStores() {
         this.loadData();
         return this._stores;
-    }
-
-    public static getCompatibility() {
-        this.loadData();
-        return this._compatibility;
     }
 
     public static getInventory() {

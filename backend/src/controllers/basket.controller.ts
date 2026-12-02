@@ -12,12 +12,12 @@ export const getBasket = (req: Request, res: Response, next: NextFunction): void
 
 export const addItem = (req: Request, res: Response, next: NextFunction): void => {
     try {
-        const { productId } = req.body;
+        const { productId, product } = req.body;
         if (!productId) {
             res.status(400).json({ error: 'productId is required' });
             return;
         }
-        const basket = BasketService.addItem(productId);
+        const basket = BasketService.addItem(productId, product);
         res.json(basket);
     } catch (error) {
         next(error);

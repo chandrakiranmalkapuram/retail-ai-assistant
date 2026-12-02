@@ -1,5 +1,6 @@
 import { Tool } from './Tool';
 import { ArgosProductSearchService } from '../services/product-search/ArgosProductSearchService';
+import { ProductRankerService } from '../services/product-search/ProductRankerService';
 import { ProductSearchResult } from '../../../shared/types/product.types';
 
 export class ProductSearchTool implements Tool {
@@ -17,9 +18,11 @@ export class ProductSearchTool implements Tool {
     };
 
     private searchService: ArgosProductSearchService;
+    private rankerService: ProductRankerService;
 
     constructor() {
         this.searchService = new ArgosProductSearchService();
+        this.rankerService = new ProductRankerService();
     }
 
     public async execute(args: any): Promise<any> {
@@ -27,9 +30,13 @@ export class ProductSearchTool implements Tool {
         if (!query) throw new Error("Missing 'query' argument for product_search tool");
         console.log(`[ProductSearchTool] Executing search for: "${query}"`);
         const results = await this.searchService.searchProducts(query);
+        
+        // Apply Ranking & Validation Engine
+        const rankedResults = this.rankerService.rankAndFilter(query, results);
+        
         return {
             type: 'product_results',
-            products: results
+            products: rankedResults
         };
     }
 }

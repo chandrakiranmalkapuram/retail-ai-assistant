@@ -3,6 +3,8 @@ import { ProductSearchTool } from './ProductSearchTool';
 import { OrderTool } from './OrderTool';
 import { ProductComparisonTool } from './ProductComparisonTool';
 import { BasketTool } from './BasketTool';
+import { AccessoryRecommendationTool } from './AccessoryRecommendationTool';
+import { ShoppingDecisionTool } from './ShoppingDecisionTool';
 
 export class ToolRegistry {
     private static tools: Map<string, Tool> = new Map();
@@ -42,8 +44,11 @@ export class ToolRegistry {
      */
     public static initialize() {
         this.registerTool(new ProductSearchTool());
+        this.registerTool(new ShoppingDecisionTool());
+        this.registerTool(new AccessoryRecommendationTool());
         this.registerTool(new OrderTool());
         this.registerTool(new ProductComparisonTool());
+        this.registerTool(new BasketTool());
     }
 }
 

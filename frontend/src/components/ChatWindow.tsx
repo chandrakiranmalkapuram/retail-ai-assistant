@@ -4,6 +4,7 @@ import ProductList from './ProductList';
 import ComparisonTable from './ComparisonTable';
 import type { Message } from '../types/chat';
 import { ComparisonTray } from './ComparisonTray';
+import { DecisionQuestion } from './DecisionQuestion';
 import type { ProductSearchResult } from '../../../shared/types/product.types';
 
 
@@ -36,6 +37,23 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ messages, isTyping, onSendMessa
 
   const handleRemoveFromCompare = (id: string) => {
       setCompareProducts(prev => prev.filter(p => p.id !== id));
+  };
+
+  const handleAddToBasket = async (product: ProductSearchResult): Promise<boolean> => {
+      try {
+          const response = await fetch('http://localhost:3001/api/basket/add', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ productId: product.id, product }),
+          });
+          if (!response.ok) throw new Error(`Basket request failed (${response.status})`);
+          onBasketUpdate?.();
+          return true;
+      } catch (error) {
+          console.error('Failed to add to basket:', error);
+          alert('Sorry, that product could not be added to your basket.');
+          return false;
+      }
   };
 
   const handleCompareNow = () => {
@@ -100,15 +118,17 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ messages, isTyping, onSendMessa
         )}
 
         <div className="pt-8">
-          {messages.map((msg) => {
+          {messages.map((msg, index) => {
             const isComparison = msg.data?.type === 'comparison_results';
             const isProductResults = msg.data?.type === 'product_results';
+            const isDecisionQuestion = msg.data?.type === 'decision_question';
             const products = msg.data?.products || [];
-                
+            const isLatestMessage = index === messages.length - 1;
+
             return (
               <div key={msg.id} className="flex flex-col w-full">
                 {/* Normal messages */}
-                {msg.content && !isComparison && (
+                {msg.content && !isComparison && !isDecisionQuestion && (
                   <ChatMessage
                     role={msg.role}
                     content={msg.content}
@@ -135,12 +155,22 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ messages, isTyping, onSendMessa
 
                 {/* Normal Product List */}
                 {isProductResults && products.length > 0 && (
-                  <ProductList products={products} onSendMessage={onSendMessage} onAddToCompare={handleAddToCompare} />
+                  <ProductList products={products} onAddToCompare={handleAddToCompare} onAddToBasket={handleAddToBasket} />
                 )}
 
                 {/* Product Comparison Table */}
                 {isComparison && products.length > 0 && (
                   <ComparisonTable products={products} />
+                )}
+
+                {/* Interactive Decision Question Card */}
+                {isDecisionQuestion && msg.data?.question && (
+                  <DecisionQuestion
+                    question={msg.data.question}
+                    progress={msg.data.confidenceScore || 0}
+                    disabled={!isLatestMessage}
+                    onOptionSelected={(label) => onSendMessage?.(label)}
+                  />
                 )}
               </div>
             );

@@ -2,9 +2,7 @@
 
 # 🛍️ Retail AI Platform
 
-<img src="/docs/images/hero-banner.png" alt="Retail AI Platform Hero Banner" width="100%" />
-
-*A scalable, highly intelligent Retail AI Assistant powered by Google Gemini and OpenRouter. Designed with a modular Provider Architecture to seamlessly integrate with any global retailer.*
+*A conversational shopping assistant for Argos, powered by Grok (xAI) or any OpenRouter model. Built on a modular provider architecture so it can be extended to other retailers.*
 
 <p align="center">
   <img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" />
@@ -13,7 +11,6 @@
   <img src="https://img.shields.io/badge/Express.js-404D59?style=for-the-badge" alt="Express" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" />
   <img src="https://img.shields.io/badge/Vite-B73BFE?style=for-the-badge&logo=vite&logoColor=FFD62E" alt="Vite" />
-  <img src="https://img.shields.io/badge/Google_Gemini-8E75B2?style=for-the-badge&logo=google&logoColor=white" alt="Google Gemini" />
   <img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License" />
 </p>
 
@@ -28,7 +25,6 @@
 - [Features](#-features)
 - [Architecture](#-architecture)
 - [Project Structure](#-project-structure)
-- [Screenshots](#-screenshots)
 - [Current Demo](#-current-demo)
 - [Roadmap](#-roadmap)
 - [Tech Stack](#-tech-stack)
@@ -41,9 +37,9 @@
 
 ## 📖 About the Project
 
-The **Retail AI Platform** is a cutting-edge, scalable AI assistant tailored for the e-commerce and retail sector. Traditional chatbots are rigid and hardcoded; this project leverages large language models (LLMs) via **OpenRouter** and **Google Gemini** to create a dynamic, conversational shopping assistant that actually understands user intent.
+The **Retail AI Platform** is a cutting-edge, scalable AI assistant tailored for the e-commerce and retail sector. Traditional chatbots are rigid and hardcoded; this project uses large language models (LLMs) via **Grok (xAI)** or **OpenRouter** to create a dynamic, conversational shopping assistant that actually understands user intent.
 
-At the core of the platform is a robust **Provider Architecture** and an **AI Tool Registry**. This design allows the AI to intelligently decide which backend tools (e.g., Product Search, Order Tracking, Basket Management) to execute based on the conversation context. The platform is built to support multiple retailers out-of-the-box, with **Argos** currently implemented as the first supported retailer powered by live web scraping via the **Tavily API**.
+At the core of the platform is a robust **Provider Architecture** and an **AI Tool Registry**. This design allows the AI to intelligently decide which backend tools (e.g., Product Search, Order Tracking, Basket Management) to execute based on the conversation context. The platform is built to support multiple retailers out-of-the-box, with **Argos** as the first supported retailer: live products are discovered with the **Tavily API** and read directly from official Argos product pages.
 
 ## 🔭 Future Vision
 
@@ -55,22 +51,21 @@ The long-term goal of the Retail AI Platform is to become a universal, plug-and-
 
 Here is everything implemented in the platform so far:
 
-- ✅ **AI Shopping Assistant:** Intelligently asks follow-up questions for vague requests.
+- ✅ **Guided Shopping:** For broad requests (*"I want a laptop"*), the assistant asks clickable questions (OS, use case, budget) and turns the answers into a precise search.
 - ✅ **AI Tool Registry:** Dynamically registers and routes tools for the LLM to execute.
 - ✅ **Modular Provider Pattern:** Highly scalable architecture for multi-retailer support.
 - ✅ **Live Product Search (Two-Stage):** Discovers URLs via Tavily API, then uses Puppeteer & Cheerio to scrape and parse official Argos HTML for maximum accuracy.
-- ✅ **Product Search Tool:** Dedicated tool for the AI to query catalog data and return structured JSON UI components.
+- ✅ **Relevance Ranking:** Every result is scored on category, brand, budget and availability, so a phone search doesn't return phone cases and over-budget items are filtered out.
+- ✅ **Accessory Recommendations:** *"What ink do I need for my HP DeskJet 2710?"* maps the device to the right accessory and explains why it's compatible.
 - ✅ **Comparison Tray:** Interactive frontend tray to queue up to 4 products before initiating an AI-powered comparison.
-- ✅ **AI Shopping Basket:** Add, remove, update, view, and checkout items dynamically through natural language.
-- ✅ **Order Tracking & History:** Real-time tracking and previous order retrieval.
+- ✅ **Shopping Basket:** Add live Argos products from any product card, manage quantities in the basket sidebar, and view or checkout through chat.
+- ✅ **Order Tracking & History:** Order tracking and previous order lookup (against a sample order dataset).
 - ✅ **Conversation Sidebar:** ChatGPT-style sidebar to manage multiple chats, search history, pin conversations, and auto-generate titles.
 - ✅ **Conversation Memory:** Context-aware chat that remembers earlier messages.
 - ✅ **Structured JSON Responses:** Replaced brittle markdown parsing with robust JSON UI rendering.
 - ✅ **React Frontend:** Fast, modern, and highly responsive user interface with dynamic theme switching (Dark/Light mode).
-- ✅ **Express Backend:** Secure and robust API layer.
 - ✅ **Multi-LLM Support:** Dynamic `LLM_PROVIDER` layer supporting both **Grok (xAI)** and **OpenRouter** (Gemini/Claude/etc) without code changes.
-- ✅ **Responsive Chat UI:** Beautifully crafted with Tailwind CSS.
-- ✅ **Reusable Components:** Clean, maintainable React architecture.
+- ✅ **Responsive Chat UI:** Built with Tailwind CSS.
 
 ---
 
@@ -87,15 +82,19 @@ graph LR
     subgraph Tooling Layer
     Router <--> Registry[Tool Registry]
     Registry --> ProductSearch[Product Search Tool]
+    Registry --> Decision[Guided Shopping Tool]
+    Registry --> Accessory[Accessory Tool]
     Registry --> Comparison[Product Comparison Tool]
     Registry --> Basket[Basket Tool]
     Registry --> OrderTrack[Order Tool]
     end
-    
-    ProductSearch --> Provider[Retail Provider Pattern]
-    Provider --> Argos[Argos Provider]
+
+    Decision --> ProductSearch
+    ProductSearch --> Argos[Argos Search Service]
+    Accessory --> Argos
     Argos --> Tavily[(Tavily URL Discovery)]
-    Argos --> Puppeteer[(Puppeteer HTML Scraper)]
+    Argos --> Puppeteer[(Puppeteer + Cheerio Page Parser)]
+    Argos --> Ranker[Relevance Ranker]
     
     OrderTrack --> OrderDB[(Order Database)]
     
@@ -126,13 +125,14 @@ retail-ai-platform/
 │
 ├── backend/                      # Node.js + Express API
 │   ├── src/
-│   │   ├── config/               # Environment and Prompts
+│   │   ├── config/               # System prompt & accessory compatibility data
 │   │   ├── controllers/          # Route handlers
-│   │   ├── middleware/           # Error handling & CORS
-│   │   ├── parsers/              # Scraping Parsers (ArgosSearchParser)
-│   │   ├── providers/            # Retailer integrations (TavilySearchProvider)
-│   │   ├── services/             # Core logic (LLM, BasketService, ProductComparisonService)
-│   │   ├── tools/                # AI Tools (ToolRegistry, ProductSearchTool, BasketTool)
+│   │   ├── data/                 # Sample orders, customers and catalogue (JSON)
+│   │   ├── middleware/           # Error handling
+│   │   ├── providers/            # Search providers (Tavily)
+│   │   ├── services/             # Core logic (LLM, Argos search & ranking, basket, comparison)
+│   │   ├── shopping/             # Guided shopping question flows
+│   │   ├── tools/                # AI Tools (ToolRegistry, ProductSearchTool, BasketTool, ...)
 │   │   ├── types/                # TypeScript interfaces
 │   │   └── server.ts             # Express entry point
 │   └── package.json
@@ -143,31 +143,17 @@ retail-ai-platform/
 
 ---
 
-## 📸 Screenshots
-
-*(Images coming soon)*
-
-| Home Dashboard | Product Search |
-| :---: | :---: |
-| <img src="/docs/images/home.png" alt="Home" width="400"/> | <img src="/docs/images/product-search.png" alt="Product Search" width="400"/> |
-
-| Order Tracking | Conversational UI |
-| :---: | :---: |
-| <img src="/docs/images/order-tracking.png" alt="Order Tracking" width="400"/> | <img src="/docs/images/chat.png" alt="Chat UI" width="400"/> |
-
----
-
 ## 🚀 Current Demo
 
 What can users currently do in the application?
-- **Search Products:** *"I need a Samsung phone"* or *"Show me some laptops"*
-- **Receive Visual Recommendations:** The AI will display beautiful, hydrated product cards driven by structured JSON.
-- **Manage Basket:** *"Add this to my basket"* or *"Remove the iPhone from my cart"* or *"Checkout"*
+- **Search Products:** *"Find me a Samsung phone under £800"*
+- **Guided Shopping:** *"I want a laptop"*, then answer the clickable questions to get tailored results.
+- **Find Accessories:** *"What ink do I need for my HP DeskJet 2710?"* or *"I need a case for my iPhone 17"*
+- **Manage Basket:** Click **Add to basket** on any product card, then *"Show my basket"* or *"Checkout"*
 - **Compare Products:** *"Compare iPhone 16 and Samsung Galaxy S25"* to see side-by-side analysis.
 - **Track Orders:** *"Where is order ORD-010?"*
 - **View Previous Orders:** *"What did I buy last month?"*
 - **Ask Shopping Questions:** Have natural conversations about product features.
-- **Guided Shopping:** If a user is vague (*"I need a printer"*), the AI asks follow-up questions to refine the search.
 
 ---
 
@@ -185,8 +171,12 @@ What can users currently do in the application?
 - [x] Live Web Search Integration (Tavily)
 - [x] Structured JSON UI Rendering
 - [x] ChatGPT-Style Conversation Sidebar
+- [x] Guided Shopping Questions
+- [x] Accessory Compatibility Recommendations
+- [x] Relevance Ranking & Filtering
 
 ### Planned
+- [ ] Per-user sessions & persistent basket (currently a single-user demo)
 - [ ] Store Availability Tool
 - [ ] Voice Shopping
 - [ ] Multi Retail Support (Currys, Tesco)
@@ -215,8 +205,8 @@ Follow these steps to run the platform locally on your machine.
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/yourusername/retail-ai-platform.git
-cd retail-ai-platform
+git clone https://github.com/chandrakiranmalkapuram/retail-ai-assistant.git
+cd retail-ai-assistant
 ```
 
 ### 2. Environment Variables

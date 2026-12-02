@@ -34,12 +34,11 @@ export class BasketService {
         return { items, totalQuantity, totalPrice };
     }
 
-    public static addItem(productId: string): Basket {
-        const product = RetailDataService.getProductById(productId);
-        if (!product) {
-            throw new Error(`Product with ID ${productId} not found.`);
-        }
-
+    /**
+     * Adds a product to the basket. Pass `liveProduct` for products scraped from Argos;
+     * otherwise the ID is looked up in the local mock catalogue.
+     */
+    public static addItem(productId: string, liveProduct?: ProductSearchResult): Basket {
         const basket = this.getBasket();
         const existingItem = basket.items.find(item => item.product.id === productId);
 
@@ -47,29 +46,37 @@ export class BasketService {
             existingItem.quantity += 1;
             existingItem.subtotal = existingItem.quantity * existingItem.price;
         } else {
-            // Map the database product to our ProductSearchResult format
-            const productData: ProductSearchResult = {
-                id: product.id,
-                name: product.name,
-                brand: product.brand || 'Unknown',
-                price: product.price,
-                image: product.image_url || product.images?.[0] || '',
-                url: product.url || `https://example.com/product/${product.id}`,
-                rating: product.rating || 0,
-                availability: product.stock > 0 ? 'In Stock' : 'Out of Stock',
-                description: product.description
-            };
+            const productData = liveProduct ? { ...liveProduct, id: productId } : this.getCatalogueProduct(productId);
+            const price = typeof productData.price === 'number'
+                ? productData.price
+                : parseFloat(String(productData.price ?? '').replace(/[^0-9.]/g, ''));
+            if (isNaN(price)) {
+                throw new Error(`Product ${productId} has no valid price.`);
+            }
 
-            basket.items.push({
-                product: productData,
-                quantity: 1,
-                price: product.price,
-                subtotal: product.price
-            });
+            basket.items.push({ product: productData, quantity: 1, price, subtotal: price });
         }
 
         this.saveBasket(basket.items);
         return this.getBasket();
+    }
+
+    private static getCatalogueProduct(productId: string): ProductSearchResult {
+        const product = RetailDataService.getProductById(productId);
+        if (!product) {
+            throw new Error(`Product with ID ${productId} not found.`);
+        }
+        return {
+            id: product.id,
+            name: product.name,
+            brand: product.brand || 'Unknown',
+            price: product.price,
+            image: product.image_url || product.images?.[0] || '',
+            url: product.url || null,
+            rating: product.rating || 0,
+            availability: product.stock > 0 ? 'In Stock' : 'Out of Stock',
+            description: product.description
+        };
     }
 
     public static removeItem(productId: string): Basket {

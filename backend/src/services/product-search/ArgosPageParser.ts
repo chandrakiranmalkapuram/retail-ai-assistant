@@ -87,6 +87,12 @@ export class ArgosPageParser {
             product.availability = true; // Assume true if page exists
         }
 
+        // Fall back to the Argos catalogue number in the URL (e.g. /product/1234567) so every product has an ID
+        if (!product.id) {
+            const idMatch = url.match(/\/product\/(\d+)/);
+            product.id = idMatch ? idMatch[1] : url;
+        }
+
         // Only return if we at least got a name and price
         if (product.name && product.price !== undefined && product.price !== null) {
             return product as ProductSearchResult;

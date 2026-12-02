@@ -3,7 +3,7 @@ import { BasketService } from '../services/basket/BasketService';
 
 export class BasketTool implements Tool {
     name = 'basket';
-    description = 'Use this tool to manage the user\'s shopping basket (cart). You can add items, remove items, view the basket, clear it, or checkout.';
+    description = 'Use this tool to manage the user\'s shopping basket (cart): view it, clear it, or checkout. Users add products with the "Add to basket" button on product cards.';
     public parameters = {
         type: 'object',
         properties: {

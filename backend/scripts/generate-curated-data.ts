@@ -104,24 +104,12 @@ for (let i = 1; i <= 15; i++) {
 }
 
 // -------------------------------------------------------------
-// 6. Compatibility
-// -------------------------------------------------------------
-const compatibility = {
-    "HP DeskJet 2720": ["HP 305 Black Ink", "HP 305 Tri-colour Ink"],
-    "Canon PIXMA TS3350": ["Canon PG-545", "Canon CL-546"],
-    "Samsung Galaxy S23": ["Samsung Galaxy S23 Clear Case"],
-    "Apple iPhone 15 Pro": ["MagSafe Clear Case", "AirPods Pro (2nd Gen)", "20W USB-C Power Adapter"],
-    "Brother HL-L2350DW": ["Brother TN-2410", "Brother TN-2420 High Yield"]
-};
-
-// -------------------------------------------------------------
 // Write Files
 // -------------------------------------------------------------
 fs.writeFileSync(path.join(DATA_DIR, 'stores.json'), JSON.stringify(stores, null, 2));
 fs.writeFileSync(path.join(DATA_DIR, 'products.json'), JSON.stringify(products, null, 2));
 fs.writeFileSync(path.join(DATA_DIR, 'customers.json'), JSON.stringify(customers, null, 2));
 fs.writeFileSync(path.join(DATA_DIR, 'orders.json'), JSON.stringify(orders, null, 2));
-fs.writeFileSync(path.join(DATA_DIR, 'compatibility.json'), JSON.stringify(compatibility, null, 2));
 fs.writeFileSync(path.join(DATA_DIR, 'inventory.json'), JSON.stringify(inventory, null, 2));
 
 console.log(`Successfully generated curated mock data in ${DATA_DIR}`);
